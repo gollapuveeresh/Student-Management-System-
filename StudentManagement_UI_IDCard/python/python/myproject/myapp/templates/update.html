@@ -1,0 +1,184 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1324">
+    <title>Edit {{ student.name }} | Student Management System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/studenthub.css' %}">
+</head>
+<body>
+<div class="app-shell">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark"><span>TS</span></div>
+            <div><div class="brand-name">The Student System</div><div class="brand-subtitle">Student Management System</div></div>
+        </div>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="side-nav">
+            <a href="{% url 'home' %}" class="nav-item"><span class="nav-icon">⌂</span><span>Overview</span></a>
+            <a href="{% url 'home' %}#students" class="nav-item active"><span class="nav-icon">▦</span><span>Student directory</span><span class="nav-arrow">↗</span></a>
+            <a href="{% url 'home' %}#add-student" class="nav-item"><span class="nav-icon">＋</span><span>Register student</span></a>
+        </nav>
+        <div class="sidebar-section">
+            <div class="workspace-label">RECORD</div>
+            <div class="side-note">
+                <span class="note-dot"></span>
+                <div><strong>Editing safely</strong><small>Changes are written to the database when saved.</small></div>
+            </div>
+        </div>
+        <div class="sidebar-bottom">
+            <div class="admin-card">
+                <div class="admin-avatar">A</div>
+                <div class="admin-copy"><strong>Administrator</strong><span>Campus administrator</span></div>
+                <span class="admin-menu">•••</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <button class="mobile-menu" id="menuButton" aria-label="Open navigation">☰</button>
+            <div class="breadcrumb"><span>Student directory</span><b>/</b><strong>Edit record</strong></div>
+            <div class="topbar-actions"><a href="{% url 'home' %}" class="secondary-btn">← Back to directory</a></div>
+        </header>
+
+        <section class="page-body edit-page">
+            <div class="edit-intro">
+                <div>
+                    <span class="eyebrow">RECORD STU-{{ student.id|stringformat:"04d" }}</span>
+                    <h1>Edit student profile</h1>
+                    <p>Update identity, academic assignment and ID-card information.</p>
+                </div>
+                <div class="edit-status"><i></i> Existing record</div>
+            </div>
+
+            <div class="edit-layout">
+                <section class="panel edit-card">
+                    <div class="panel-head">
+                        <div>
+                            <span class="section-label">PROFILE DETAILS</span>
+                            <h2>{{ student.name }}</h2>
+                            <p>Make the required changes, then save the record.</p>
+                        </div>
+                        <div class="step-badge">EDIT</div>
+                    </div>
+
+                    <form method="POST" enctype="multipart/form-data" class="student-form">
+                        {% csrf_token %}
+                        {% if form_error %}<div class="form-error"><span>!</span>{{ form_error }}</div>{% endif %}
+
+                        <div class="field-group field-wide">
+                            <label for="name">Full name <span>Required</span></label>
+                            <input id="name" type="text" name="name" value="{{ student.name }}" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="age">Age <span>Years</span></label>
+                            <input id="age" type="number" name="age" min="1" max="120" value="{{ student.age }}" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="card_number">ID card number <span>Unique</span></label>
+                            <input id="card_number" type="text" name="card_number" maxlength="30" value="{% if student.id_card %}{{ student.id_card.card_number }}{% endif %}" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="college">College <span>Required</span></label>
+                            <select id="college" name="college" required>
+                                {% for college in colleges %}
+                                <option value="{{ college.id }}" {% if student.college_id == college.id %}selected{% endif %}>{{ college.name }} · {{ college.location }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="field-group field-courses">
+                            <label for="courses">Courses <span>Multiple selection</span></label>
+                            <select id="courses" name="courses" multiple size="6">
+                                {% for course in courses %}
+                                <option value="{{ course.id }}" {% if course in selected_courses %}selected{% endif %}>{{ course.code }} · {{ course.title }}</option>
+                                {% endfor %}
+                            </select>
+                            <small class="field-hint">Hold Ctrl/Cmd to select more than one.</small>
+                        </div>
+
+                        <div class="field-group field-photo">
+                            <label>Profile photo <span>Optional</span></label>
+                            <div class="current-photo-wrap">
+                                {% if student.photo %}
+                                <img class="current-photo" src="{{ student.photo.url }}" alt="{{ student.name }}">
+                                <div><strong>Current image</strong><small>Upload another image below to replace it.</small></div>
+                                {% else %}
+                                <div class="current-photo avatar-fallback">{{ student.name|first|upper }}</div>
+                                <div><strong>No photo yet</strong><small>Add an image for easier identification.</small></div>
+                                {% endif %}
+                            </div>
+                            <label class="upload-box" for="photo">
+                                <span class="upload-icon">↑</span>
+                                <span><strong id="fileTitle">Replace profile image</strong><small>PNG, JPG or WEBP</small></span>
+                            </label>
+                            <input id="photo" class="file-input" type="file" name="photo" accept="image/*">
+                            <div id="fileName" class="file-name">No replacement selected</div>
+                        </div>
+
+                        <div class="form-actions">
+                            <a href="{% url 'home' %}" class="secondary-btn">Cancel</a>
+                            <button type="submit" class="primary-btn">Save changes <span>✓</span></button>
+                        </div>
+                    </form>
+                </section>
+
+                <aside class="panel summary-card">
+                    <div class="summary-label"><span class="section-label">CURRENT RECORD</span><span class="summary-id">#{{ student.id|stringformat:"04d" }}</span></div>
+                    <div class="summary-avatar-wrap">
+                        {% if student.photo %}<img class="summary-avatar" src="{{ student.photo.url }}" alt="{{ student.name }}">{% else %}<div class="summary-avatar avatar-fallback">{{ student.name|first|upper }}</div>{% endif %}
+                    </div>
+                    <h3>{{ student.name }}</h3>
+                    <p>Student profile</p>
+
+                    <div class="summary-list">
+                        <div class="summary-line"><span>Age</span><strong>{{ student.age }} yrs</strong></div>
+                        <div class="summary-line"><span>ID card</span><strong>{% if student.id_card %}{{ student.id_card.card_number }}{% else %}Not assigned{% endif %}</strong></div>
+                        <div class="summary-line"><span>College</span><strong>{% if student.college %}{{ student.college.name }}{% else %}Not assigned{% endif %}</strong></div>
+                        <div class="summary-line"><span>Courses</span><strong>{{ student.courses.count }} assigned</strong></div>
+                    </div>
+
+                    <div class="summary-footer">
+                        <span class="verified-dot"></span>
+                        <div><strong>Record loaded</strong><small>Ready for your changes.</small></div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+const menuButton = document.getElementById('menuButton');
+const sidebar = document.querySelector('.sidebar');
+const overlay = document.getElementById('sidebarOverlay');
+if (menuButton) menuButton.addEventListener('click', () => {
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('show');
+});
+if (overlay) overlay.addEventListener('click', () => {
+    sidebar.classList.remove('open');
+    overlay.classList.remove('show');
+});
+const photoInput = document.getElementById('photo');
+const fileName = document.getElementById('fileName');
+const fileTitle = document.getElementById('fileTitle');
+if (photoInput) photoInput.addEventListener('change', () => {
+    const file = photoInput.files[0];
+    if (fileName) fileName.textContent = file ? file.name : 'No replacement selected';
+    if (fileTitle) fileTitle.textContent = file ? 'Replacement selected' : 'Replace profile image';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1324">
+    <title>Student Management System | Student Operations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/studenthub.css' %}">
+</head>
+<body>
+<div class="app-shell">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark"><span>TS</span></div>
+            <div>
+                <div class="brand-name">The Student System</div>
+                <div class="brand-subtitle">Student Management System</div>
+            </div>
+        </div>
+
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="side-nav">
+            <a href="{% url 'home' %}" class="nav-item active">
+                <span class="nav-icon">⌂</span><span>Overview</span><span class="nav-arrow">↗</span>
+            </a>
+            <a href="#students" class="nav-item">
+                <span class="nav-icon">▦</span><span>Student directory</span>
+            </a>
+            <a href="#add-student" class="nav-item">
+                <span class="nav-icon">＋</span><span>Register student</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-section">
+            <div class="workspace-label">MANAGEMENT</div>
+            <div class="side-note">
+                <span class="note-dot"></span>
+                <div><strong>Records are live</strong><small>Changes save to Django immediately.</small></div>
+            </div>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="admin-card">
+                <div class="admin-avatar">A</div>
+                <div class="admin-copy"><strong>Administrator</strong><span>Campus administrator</span></div>
+                <span class="admin-menu">•••</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <button class="mobile-menu" id="menuButton" aria-label="Open navigation">☰</button>
+            <div class="breadcrumb">
+                <span>The Student System</span><b>/</b><strong>Overview</strong>
+            </div>
+            <div class="topbar-actions">
+                <div class="live-indicator"><i></i> System online</div>
+                <a href="#add-student" class="header-add"><span>＋</span> Add student</a>
+            </div>
+        </header>
+
+        <section class="page-body">
+            <div class="hero">
+                <div>
+                    <span class="eyebrow">STUDENT OPERATIONS · 2026</span>
+                    <h1>Keep every student record<br><em>in one clear place.</em></h1>
+                    <p>Register students, maintain academic details and keep ID-card records organized without leaving the dashboard.</p>
+                </div>
+                <div class="hero-mark">
+                    <span>01</span>
+                    <small>CONTROL<br>CENTER</small>
+                </div>
+            </div>
+
+            <section class="stats-grid">
+                <article class="stat-card stat-dark">
+                    <div class="stat-top"><span>01 / PEOPLE</span><span class="stat-symbol">↗</span></div>
+                    <strong>{{ total_students }}</strong>
+                    <p>Students registered</p>
+                    <div class="stat-line"><span style="width:72%"></span></div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>02 / INSTITUTIONS</span><span class="stat-symbol">◇</span></div>
+                    <strong>{{ total_colleges }}</strong>
+                    <p>Colleges available</p>
+                    <div class="mini-copy">Linked to student records</div>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-top"><span>03 / ACADEMICS</span><span class="stat-symbol">⌁</span></div>
+                    <strong>{{ total_courses }}</strong>
+                    <p>Courses configured</p>
+                    <div class="mini-copy">Available for assignment</div>
+                </article>
+            </section>
+
+            <section class="workspace-grid">
+                <section class="panel registration-panel" id="add-student">
+                    <div class="panel-head">
+                        <div>
+                            <span class="section-label">NEW RECORD</span>
+                            <h2>Register a student</h2>
+                            <p>Create a complete profile and issue its ID-card reference.</p>
+                        </div>
+                        <div class="step-badge">01</div>
+                    </div>
+
+                    <form method="POST" enctype="multipart/form-data" class="student-form">
+                        {% csrf_token %}
+                        {% if form_error %}<div class="form-error"><span>!</span>{{ form_error }}</div>{% endif %}
+
+                        <div class="field-group field-wide">
+                            <label for="name">Full name <span>Required</span></label>
+                            <input id="name" type="text" name="name" placeholder="e.g. Veeresh" autocomplete="name" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="age">Age <span>Years</span></label>
+                            <input id="age" type="number" name="age" min="1" max="120" placeholder="22" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="card_number">ID card number <span>Unique</span></label>
+                            <input id="card_number" type="text" name="card_number" maxlength="30" placeholder="STU-2026-001" required>
+                        </div>
+
+                        <div class="field-group">
+                            <label for="college">College <span>Required</span></label>
+                            <select id="college" name="college" required>
+                                <option value="" disabled selected>Select institution</option>
+                                {% for college in colleges %}
+                                <option value="{{ college.id }}">{{ college.name }} · {{ college.location }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="field-group field-courses">
+                            <label for="courses">Courses <span>Multiple selection</span></label>
+                            <select id="courses" name="courses" multiple size="5">
+                                {% for course in courses %}
+                                <option value="{{ course.id }}">{{ course.code }} · {{ course.title }}</option>
+                                {% endfor %}
+                            </select>
+                            <small class="field-hint">Hold Ctrl/Cmd to select more than one.</small>
+                        </div>
+
+                        <div class="field-group field-photo">
+                            <label>Profile photo <span>Optional</span></label>
+                            <label class="upload-box" for="photo">
+                                <span class="upload-icon">↑</span>
+                                <span><strong id="fileTitle">Drop or choose image</strong><small>PNG, JPG or WEBP · optional</small></span>
+                            </label>
+                            <input id="photo" class="file-input" type="file" name="photo" accept="image/*">
+                            <div id="fileName" class="file-name">No file selected</div>
+                        </div>
+
+                        <div class="form-actions">
+                            <a href="{% url 'home' %}" class="secondary-btn">Reset</a>
+                            <button type="submit" class="primary-btn">Create record <span>↗</span></button>
+                        </div>
+                    </form>
+                </section>
+
+                <aside class="quick-panel">
+                    <div class="quick-top">
+                        <span class="section-label">QUICK GUIDE</span>
+                        <span class="quick-number">02</span>
+                    </div>
+                    <h3>Three things<br>to keep complete.</h3>
+                    <div class="guide-item">
+                        <span>01</span><div><strong>Identity</strong><p>Use a unique ID-card number for every student.</p></div>
+                    </div>
+                    <div class="guide-item">
+                        <span>02</span><div><strong>Academics</strong><p>Assign the right college and one or more courses.</p></div>
+                    </div>
+                    <div class="guide-item">
+                        <span>03</span><div><strong>Profile</strong><p>Add a photo when you need visual identification.</p></div>
+                    </div>
+                </aside>
+            </section>
+
+            <section class="panel directory-panel" id="students">
+                <div class="directory-head">
+                    <div>
+                        <span class="section-label">LIVE DIRECTORY</span>
+                        <h2>Student records</h2>
+                        <p>Search across names, colleges and course titles.</p>
+                    </div>
+                    <div class="record-count"><strong>{{ total_students }}</strong> total</div>
+                </div>
+
+                <form method="GET" class="search-bar">
+                    {% if current_sort %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
+                    <div class="search-input-wrap">
+                        <span>⌕</span>
+                        <input type="text" name="search" placeholder="Search by name, ID, college or course…" value="{{ search|default:'' }}">
+                    </div>
+                    <select name="college" class="filter-select">
+                        <option value="">All Colleges</option>
+                        {% for c in colleges %}
+                        <option value="{{ c.id }}" {% if c.id|stringformat:"s" == college_filter %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="course" class="filter-select">
+                        <option value="">All Courses</option>
+                        {% for c in courses %}
+                        <option value="{{ c.id }}" {% if c.id|stringformat:"s" == course_filter %}selected{% endif %}>{{ c.code }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="primary-btn search-btn">Filter</button>
+                    {% if search or college_filter or course_filter or current_sort != "-id" %}<a href="{% url 'home' %}" class="secondary-btn">Clear</a>{% endif %}
+                </form>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>
+                                    <a href="?{% if url_params_sort %}{{ url_params_sort|safe }}&{% endif %}sort={% if current_sort == 'name' %}-name{% else %}name{% endif %}" class="sort-link">Student {% if current_sort == 'name' %}↑{% elif current_sort == '-name' %}↓{% endif %}</a>
+                                </th>
+                                <th>
+                                    <a href="?{% if url_params_sort %}{{ url_params_sort|safe }}&{% endif %}sort={% if current_sort == 'age' %}-age{% else %}age{% endif %}" class="sort-link">Age {% if current_sort == 'age' %}↑{% elif current_sort == '-age' %}↓{% endif %}</a>
+                                </th>
+                                <th>
+                                    <a href="?{% if url_params_sort %}{{ url_params_sort|safe }}&{% endif %}sort={% if current_sort == 'college' %}-college{% else %}college{% endif %}" class="sort-link">College {% if current_sort == 'college' %}↑{% elif current_sort == '-college' %}↓{% endif %}</a>
+                                </th>
+                                <th>Courses</th>
+                                <th>
+                                    <a href="?{% if url_params_sort %}{{ url_params_sort|safe }}&{% endif %}sort={% if current_sort == 'id_card' %}-id_card{% else %}id_card{% endif %}" class="sort-link">ID card {% if current_sort == 'id_card' %}↑{% elif current_sort == '-id_card' %}↓{% endif %}</a>
+                                </th>
+                                <th class="actions-col">Manage</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for student in students %}
+                            <tr>
+                                <td>
+                                    <div class="student-cell">
+                                        {% if student.photo %}
+                                        <img class="student-avatar" src="{{ student.photo.url }}" alt="{{ student.name }}">
+                                        {% else %}
+                                        <div class="student-avatar avatar-fallback">{{ student.name|first|upper }}</div>
+                                        {% endif %}
+                                        <div>
+                                            <strong>{{ student.name }}</strong>
+                                            <span>STU-{{ student.id|stringformat:"04d" }}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="age-badge">{{ student.age }} yrs</span></td>
+                                <td>
+                                    {% if student.college %}
+                                    <strong class="plain-value">{{ student.college.name }}</strong>
+                                    <span class="muted-value">{{ student.college.location }}</span>
+                                    {% else %}<span class="muted-value">Not assigned</span>{% endif %}
+                                </td>
+                                <td>
+                                    <div class="course-list">
+                                        {% for course in student.courses.all %}
+                                        <span class="course-chip">{{ course.code }}</span>
+                                        {% empty %}<span class="muted-value">No courses</span>{% endfor %}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if student.id_card %}
+                                    <span class="id-status"><i></i>{{ student.id_card.card_number }}</span>
+                                    {% else %}<span class="not-issued">Not issued</span>{% endif %}
+                                </td>
+                                <td class="actions-col">
+                                    <div class="action-buttons">
+                                        <a href="{% url 'update_student' student.id %}" class="row-action edit">Edit</a>
+                                        <form action="{% url 'delete_student' student.id %}" method="POST" onsubmit="return confirm('Delete {{ student.name|escapejs }}? This cannot be undone.');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="row-action delete">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6" class="empty-state">
+                                    <div class="empty-icon">∅</div>
+                                    <strong>No students found</strong>
+                                    <span>{% if search %}Try another search term.{% else %}Your first student record will appear here.{% endif %}</span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {% if page_obj.has_other_pages %}
+                <div class="pagination">
+                    {% if page_obj.has_previous %}
+                        <a href="?{% if url_params_page %}{{ url_params_page|safe }}&{% endif %}page={{ page_obj.previous_page_number }}" class="page-link">&laquo; Prev</a>
+                    {% else %}
+                        <span class="page-link disabled">&laquo; Prev</span>
+                    {% endif %}
+                    
+                    <span class="page-current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    
+                    {% if page_obj.has_next %}
+                        <a href="?{% if url_params_page %}{{ url_params_page|safe }}&{% endif %}page={{ page_obj.next_page_number }}" class="page-link">Next &raquo;</a>
+                    {% else %}
+                        <span class="page-link disabled">Next &raquo;</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </section>
+
+            <footer class="page-footer">
+                <span>Student Management System</span>
+                <span>Django · Live database records</span>
+            </footer>
+        </section>
+    </main>
+</div>
+
+<script>
+const menuButton = document.getElementById('menuButton');
+const sidebar = document.querySelector('.sidebar');
+const overlay = document.getElementById('sidebarOverlay');
+if (menuButton) menuButton.addEventListener('click', () => {
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('show');
+});
+if (overlay) overlay.addEventListener('click', () => {
+    sidebar.classList.remove('open');
+    overlay.classList.remove('show');
+});
+const photoInput = document.getElementById('photo');
+const fileName = document.getElementById('fileName');
+const fileTitle = document.getElementById('fileTitle');
+if (photoInput) photoInput.addEventListener('change', () => {
+    const file = photoInput.files[0];
+    fileName.textContent = file ? file.name : 'No file selected';
+    fileTitle.textContent = file ? 'Image selected' : 'Drop or choose image';
+});
+</script>
+</body>
+</html>
