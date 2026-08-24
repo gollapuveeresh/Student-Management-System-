@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1324">
+    <title>Student Management System | Register</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/studenthub.css' %}">
+</head>
+<body>
+<div class="app-shell" style="justify-content: center; align-items: center; display: flex; height: 100vh;">
+    <main class="main-content" style="max-width: 600px; width: 100%; border: none;">
+        <section class="panel edit-card">
+            <div class="panel-head">
+                <div>
+                    <span class="section-label">NEW ACCOUNT</span>
+                    <h2>Create your account</h2>
+                    <p>Enter your details to register as a new user.</p>
+                </div>
+                <div class="step-badge">REG</div>
+            </div>
+
+            <form method="POST" class="student-form">
+                {% csrf_token %}
+                {% if error %}<div class="form-error"><span>!</span>{{ error }}</div>{% endif %}
+
+                <div class="field-group">
+                    <label for="username">Username <span>Required</span></label>
+                    <input id="username" type="text" name="username" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="email">Email <span>Required</span></label>
+                    <input id="email" type="email" name="email" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="first_name">First Name</label>
+                    <input id="first_name" type="text" name="first_name">
+                </div>
+
+                <div class="field-group">
+                    <label for="last_name">Last Name</label>
+                    <input id="last_name" type="text" name="last_name">
+                </div>
+
+                <div class="field-group">
+                    <label for="password">Password <span>Required</span></label>
+                    <input id="password" type="password" name="password" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="confirm_password">Confirm Password <span>Required</span></label>
+                    <input id="confirm_password" type="password" name="confirm_password" required>
+                </div>
+
+                <div class="form-actions" style="margin-top: 30px;">
+                    <a href="{% url 'login' %}" class="secondary-btn">Already have an account? Login</a>
+                    <button type="submit" class="primary-btn">Register <span>&rarr;</span></button>
+                </div>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

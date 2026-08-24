@@ -2,15 +2,27 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.models import User
+from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-
-from .models import College, Course, Student, StudentIDCard
+from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.tokens import RefreshToken
+from .serializers import RegisterSerializer, CustomTokenObtainPairSerializer, UserSerializer
+from .permissions import IsAdmin
+from .models import College, Course, Student, StudentIDCard, AuditLog
 from django.core.paginator import Paginator
 from django.http import JsonResponse
 
+def is_admin(user):
+    return user.is_staff or user.is_superuser
 
+
+@login_required(login_url='/login/')
+@user_passes_test(is_admin, login_url='/admin-login/')
 def home(request):
     colleges = College.objects.all()
     courses = Course.objects.all()
@@ -95,7 +107,7 @@ def home(request):
     else:
         students = students.order_by("-id")
 
-    paginator = Paginator(students, 10)
+    paginator = Paginator(students, 5)
     page_obj = paginator.get_page(page_number)
 
     query_params_sort = request.GET.copy()
@@ -132,6 +144,8 @@ def home(request):
     )
 
 
+@login_required(login_url='/login/')
+@user_passes_test(is_admin, login_url='/admin-login/')
 def update_student(request, id):
     student = get_object_or_404(Student, id=id)
     colleges = College.objects.all()
@@ -196,6 +210,8 @@ def update_student(request, id):
     )
 
 
+@login_required(login_url='/login/')
+@user_passes_test(is_admin, login_url='/admin-login/')
 def delete_student(request, id):
     student = get_object_or_404(Student, id=id)
 
@@ -203,20 +219,202 @@ def delete_student(request, id):
         student.delete()
 
     return redirect("home")
-def hello_api(request):
-    data = {
-        "msg":"hello"
-    }
-    return JsonResponse(data)
+# ========================
+# UI Authentication Views
+# ========================
 
-class ProfileView(APIView):
+def register_view(request):
+    error = None
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        email = request.POST.get("email", "").strip()
+        first_name = request.POST.get("first_name", "").strip()
+        last_name = request.POST.get("last_name", "").strip()
+        password = request.POST.get("password")
+        confirm_password = request.POST.get("confirm_password")
+
+        if not username or not email or not password or not confirm_password:
+            error = "All fields are required."
+        elif password != confirm_password:
+            error = "Passwords do not match."
+        elif User.objects.filter(username=username).exists():
+            error = "Username already exists."
+        else:
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name
+            )
+            return redirect('login')
+            
+    return render(request, "register.html", {"error": error})
+
+def login_view(request):
+    error = None
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password")
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
+            if user.is_staff or user.is_superuser:
+                return redirect('home')
+            return redirect('user_dashboard')
+        else:
+            error = "Invalid credentials."
+    return render(request, "login.html", {"error": error})
+
+def admin_login_view(request):
+    error = None
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password")
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            if user.is_staff or user.is_superuser:
+                login(request, user)
+                return redirect('home')
+            else:
+                error = "Access Denied: You do not have admin permissions."
+        else:
+            error = "Invalid credentials."
+    return render(request, "admin_login.html", {"error": error})
+
+@login_required(login_url='/login/')
+def user_dashboard_view(request):
+    if request.user.is_staff or request.user.is_superuser:
+        return redirect('home')
+    return render(request, "user_dashboard.html")
+
+def logout_view(request):
+    logout(request)
+    return redirect('login')
+
+# ========================
+# API JWT Views
+# ========================
+
+class CustomTokenObtainPairView(TokenObtainPairView):
+    serializer_class = CustomTokenObtainPairSerializer
+
+class RegisterAPIView(generics.CreateAPIView):
+    queryset = User.objects.all()
+    serializer_class = RegisterSerializer
+
+class LogoutAPIView(APIView):
     permission_classes = [IsAuthenticated]
+    def post(self, request):
+        return Response({"message": "Successfully logged out."}, status=status.HTTP_200_OK)
 
+class ProfileAPIView(APIView):
+    permission_classes = [IsAuthenticated]
     def get(self, request):
-        user = request.user
-        return Response({
-            "username": user.username,
-            "email": user.email,
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-        })
+        serializer = UserSerializer(request.user)
+        return Response(serializer.data)
+
+class RollbackRoleAPIView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request):
+        user_id = request.data.get("user_id")
+        if not user_id:
+            return Response({"detail": "user_id is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            target_user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({"detail": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        log = AuditLog.objects.filter(
+            target_model="User",
+            target_object_id=str(user_id),
+            rollback_available=True,
+            rollback_type="ROLE",
+            rollback_performed=False
+        ).order_by('-timestamp').first()
+
+        if not log or not log.previous_value:
+            return Response({"detail": "No role rollback available for this user"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Restore previous state
+        target_user._is_rollback = True
+        
+        if 'is_staff' in log.previous_value:
+            target_user.is_staff = log.previous_value['is_staff']
+        if 'is_superuser' in log.previous_value:
+            target_user.is_superuser = log.previous_value['is_superuser']
+            
+        target_user.save()
+
+        # Update log
+        log.rollback_performed = True
+        log.rollback_performed_by = request.user
+        log.rollback_timestamp = timezone.now()
+        log.save()
+
+        # Create new audit log for the rollback action itself
+        AuditLog.objects.create(
+            actor=request.user,
+            action="ROLE_ROLLED_BACK",
+            target_model="User",
+            target_object_id=str(target_user.id),
+            previous_value=log.new_value,
+            new_value=log.previous_value,
+            rollback_available=False
+        )
+
+        return Response({"detail": "Role rollback successful"}, status=status.HTTP_200_OK)
+
+
+class RollbackStatusAPIView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request):
+        user_id = request.data.get("user_id")
+        if not user_id:
+            return Response({"detail": "user_id is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            target_user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({"detail": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        log = AuditLog.objects.filter(
+            target_model="User",
+            target_object_id=str(user_id),
+            rollback_available=True,
+            rollback_type="STATUS",
+            rollback_performed=False
+        ).order_by('-timestamp').first()
+
+        if not log or not log.previous_value:
+            return Response({"detail": "No status rollback available for this user"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Restore previous state
+        target_user._is_rollback = True
+        
+        if 'is_active' in log.previous_value:
+            target_user.is_active = log.previous_value['is_active']
+            
+        target_user.save()
+
+        # Update log
+        log.rollback_performed = True
+        log.rollback_performed_by = request.user
+        log.rollback_timestamp = timezone.now()
+        log.save()
+
+        # Create new audit log for the rollback action itself
+        AuditLog.objects.create(
+            actor=request.user,
+            action="STATUS_ROLLED_BACK",
+            target_model="User",
+            target_object_id=str(target_user.id),
+            previous_value=log.new_value,
+            new_value=log.previous_value,
+            rollback_available=False
+        )
+
+        return Response({"detail": "Status rollback successful"}, status=status.HTTP_200_OK)

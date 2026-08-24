@@ -47,9 +47,9 @@
 
         <div class="sidebar-bottom">
             <div class="admin-card">
-                <div class="admin-avatar">A</div>
-                <div class="admin-copy"><strong>Administrator</strong><span>Campus administrator</span></div>
-                <span class="admin-menu">•••</span>
+                <div class="admin-avatar">{{ user.username|first|upper|default:'A' }}</div>
+                <div class="admin-copy"><strong>{{ user.username|default:'Administrator' }}</strong><span>Campus administrator</span></div>
+                <a href="{% url 'logout' %}" style="margin-left:auto; font-size:12px; color:#FF8FC4; text-decoration:none;">Logout</a>
             </div>
         </div>
     </aside>
@@ -196,7 +196,6 @@
                 </div>
 
                 <form method="GET" class="search-bar">
-                    {% if current_sort %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
                     <div class="search-input-wrap">
                         <span>⌕</span>
                         <input type="text" name="search" placeholder="Search by name, ID, college or course…" value="{{ search|default:'' }}">
@@ -212,6 +211,11 @@
                         {% for c in courses %}
                         <option value="{{ c.id }}" {% if c.id|stringformat:"s" == course_filter %}selected{% endif %}>{{ c.code }}</option>
                         {% endfor %}
+                    </select>
+                    <select name="sort" class="filter-select">
+                        <option value="-id" {% if current_sort == '-id' %}selected{% endif %}>Default</option>
+                        <option value="name" {% if current_sort == 'name' %}selected{% endif %}>Ascending (A &rarr; Z)</option>
+                        <option value="-name" {% if current_sort == '-name' %}selected{% endif %}>Descending (Z &rarr; A)</option>
                     </select>
                     <button type="submit" class="primary-btn search-btn">Filter</button>
                     {% if search or college_filter or course_filter or current_sort != "-id" %}<a href="{% url 'home' %}" class="secondary-btn">Clear</a>{% endif %}
@@ -298,17 +302,23 @@
                 {% if page_obj.has_other_pages %}
                 <div class="pagination">
                     {% if page_obj.has_previous %}
-                        <a href="?{% if url_params_page %}{{ url_params_page|safe }}&{% endif %}page={{ page_obj.previous_page_number }}" class="page-link">&laquo; Prev</a>
+                        <a href="?{% if url_params_page %}{{ url_params_page|safe }}&{% endif %}page={{ page_obj.previous_page_number }}" class="page-link">Previous</a>
                     {% else %}
-                        <span class="page-link disabled">&laquo; Prev</span>
+                        <span class="page-link disabled">Previous</span>
                     {% endif %}
                     
-                    <span class="page-current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if page_obj.number == num %}
+                            <span class="page-link page-current">{{ num }}</span>
+                        {% else %}
+                            <a href="?{% if url_params_page %}{{ url_params_page|safe }}&{% endif %}page={{ num }}" class="page-link">{{ num }}</a>
+                        {% endif %}
+                    {% endfor %}
                     
                     {% if page_obj.has_next %}
-                        <a href="?{% if url_params_page %}{{ url_params_page|safe }}&{% endif %}page={{ page_obj.next_page_number }}" class="page-link">Next &raquo;</a>
+                        <a href="?{% if url_params_page %}{{ url_params_page|safe }}&{% endif %}page={{ page_obj.next_page_number }}" class="page-link">Next</a>
                     {% else %}
-                        <span class="page-link disabled">Next &raquo;</span>
+                        <span class="page-link disabled">Next</span>
                     {% endif %}
                 </div>
                 {% endif %}

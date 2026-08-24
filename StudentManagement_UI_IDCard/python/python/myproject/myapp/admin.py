@@ -36,3 +36,20 @@ class StudentAdmin(admin.ModelAdmin):
 class StudentIDCardAdmin(admin.ModelAdmin):
     list_display = ("student", "card_number", "issue_date")
     search_fields = ("card_number", "student__name")
+
+from .models import AuditLog
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ("actor", "action", "target_model", "timestamp", "rollback_performed")
+    search_fields = ("actor__username", "action", "target_model")
+    list_filter = ("action", "target_model", "rollback_performed")
+    
+    def has_add_permission(self, request, obj=None):
+        return False
+        
+    def has_change_permission(self, request, obj=None):
+        return False
+        
+    def has_delete_permission(self, request, obj=None):
+        return False

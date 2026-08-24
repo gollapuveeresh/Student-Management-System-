@@ -35,9 +35,9 @@
         </div>
         <div class="sidebar-bottom">
             <div class="admin-card">
-                <div class="admin-avatar">A</div>
-                <div class="admin-copy"><strong>Administrator</strong><span>Campus administrator</span></div>
-                <span class="admin-menu">•••</span>
+                <div class="admin-avatar">{{ user.username|first|upper|default:'A' }}</div>
+                <div class="admin-copy"><strong>{{ user.username|default:'Administrator' }}</strong><span>Campus administrator</span></div>
+                <a href="{% url 'logout' %}" style="margin-left:auto; font-size:12px; color:#FF8FC4; text-decoration:none;">Logout</a>
             </div>
         </div>
     </aside>
